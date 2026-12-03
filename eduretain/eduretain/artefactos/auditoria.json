@@ -1,0 +1,71 @@
+{
+  "filas": 4424,
+  "columnas": 37,
+  "nulos_total": 0,
+  "duplicados": 0,
+  "target_conteo": {
+    "Graduate": 2209,
+    "Dropout": 1421,
+    "Enrolled": 794
+  },
+  "target_pct": {
+    "Graduate": 49.93,
+    "Dropout": 32.12,
+    "Enrolled": 17.95
+  },
+  "columnas_constantes": [],
+  "cardinalidad_categoricas": {
+    "marital_status": 6,
+    "application_mode": 18,
+    "course": 17,
+    "daytime_evening_attendance": 2,
+    "previous_qualification": 17,
+    "nacionality": 21,
+    "mother_qualification": 29,
+    "father_qualification": 34,
+    "mother_occupation": 32,
+    "father_occupation": 46
+  },
+  "inconsistencias": {
+    "1st: aprobadas > inscritas": 0,
+    "1st: nota>0 sin inscritas": 0,
+    "1st: nota fuera de 0-20": 0,
+    "2nd: aprobadas > inscritas": 0,
+    "2nd: nota>0 sin inscritas": 0,
+    "2nd: nota fuera de 0-20": 0,
+    "nota admisión fuera de 0-200": 0,
+    "edad < 17": 0
+  },
+  "outliers_iqr": {
+    "previous_qualification_grade": 179,
+    "admission_grade": 86,
+    "age_at_enrollment": 441,
+    "curricular_units_1st_sem_grade": 726,
+    "curricular_units_2nd_sem_grade": 877
+  },
+  "s2_sin_inscripcion": {
+    "n": 180,
+    "pct_dropout": 42.8
+  },
+  "s1_sin_inscripcion": {
+    "n": 180,
+    "pct_dropout": 42.8
+  },
+  "pares_correlacion_>0.85": [
+    [
+      "curricular_units_1st_sem_credited",
+      "curricular_units_2nd_sem_credited",
+      0.945
+    ],
+    [
+      "curricular_units_1st_sem_enrolled",
+      "curricular_units_2nd_sem_enrolled",
+      0.943
+    ],
+    [
+      "curricular_units_1st_sem_approved",
+      "curricular_units_2nd_sem_approved",
+      0.904
+    ]
+  ]
+}
