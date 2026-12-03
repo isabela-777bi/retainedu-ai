@@ -6,6 +6,8 @@ import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+import plotly.io as pio
+pio.templates.default = "plotly_dark"
 import streamlit as st
 import joblib
 from sklearn.metrics import roc_auc_score, f1_score, precision_score, recall_score, confusion_matrix
@@ -365,7 +367,7 @@ if vista == "Resumen institucional":
             xaxis_title="P(abandono) promedio",
             yaxis_title="",
             xaxis=dict(ticksuffix="%", gridcolor="#262730"),
-            margin=dict(t=20, b=20, l=10, r=10),
+            margin=dict(t=20, b=20, l=210, r=10),
             height=430,
         )
         st.plotly_chart(fig_prog, use_container_width=True)
