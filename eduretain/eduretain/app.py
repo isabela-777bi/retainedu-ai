@@ -33,22 +33,31 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-    .stApp {
-        background-color: #0e1117;
-        color: #fafafa;
+    .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
+        background-color: #0e1117 !important;
+        color: #f3f4f6 !important;
     }
     section[data-testid="stSidebar"] {
-        background-color: #16181d;
+        background-color: #16181d !important;
         border-right: 1px solid #262730;
     }
-    div[data-testid="stMetricValue"] {
-        font-size: 2.1rem;
-        font-weight: 700;
-        color: #ffffff;
+    section[data-testid="stSidebar"] * {
+        color: #e5e7eb !important;
     }
-    div[data-testid="stMetricLabel"] {
+    [data-testid="stSidebar"] input, [data-testid="stSidebar"] [data-baseweb="select"] * {
+        color: #111827 !important;
+    }
+    p, span, label, div[data-testid="stMarkdownContainer"] p {
+        color: #e5e7eb !important;
+    }
+    div[data-testid="stMetricValue"] {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #ffffff !important;
+    }
+    div[data-testid="stMetricLabel"] p {
         font-size: 0.85rem;
-        color: #9ca3af;
+        color: #9ca3af !important;
     }
     h1, h2, h3 {
         color: #ffffff !important;
