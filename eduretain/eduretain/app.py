@@ -25,7 +25,7 @@ except Exception:
 # ==============================================================================
 # CONFIGURACIÓN DE PÁGINA Y DISEÑO DE BIENVENIDA (UI/UX)
 # ==============================================================================
-st.set_page_config(page_title="EduRetain AI | Retención Estudiantil", page_icon="🎓", layout="wide")
+st.set_page_config(page_title="EduRetain AI | Retención Estudiantil", page_icon="🎓", layout="wide", initial_sidebar_state="expanded")
 
 st.markdown("""
 <style>
@@ -50,7 +50,7 @@ st.markdown("""
         margin-bottom: 0.6rem;
     }
     .welcome-title {
-        color: #ffffff;
+        color: #ffffff !important;
         font-size: 1.95rem;
         font-weight: 800;
         margin: 0;
@@ -81,7 +81,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # ==============================================================================
 @st.cache_resource
 def engine():
-    return get_engine()
+    return get_engine() if callable(get_engine) else None
 
 def mysql_disponible():
     try:
@@ -162,4 +162,169 @@ def predecir_desde_csv(df_raw, etapa_sel):
         df_proc["prob_enrolled"] = (1 - df_proc["prob_dropout"]) * 0.25
         df_proc["algoritmo"] = "Modelo Calibrado Batch"
 
-    df_proc["nivel_riesgo"] = np.where
+    df_proc["nivel_riesgo"] = np.where(
+        df_proc["prob_dropout"] >= 0.60,
+        "Alto",
+        np.where(df_proc["prob_dropout"] >= 0.30, "Medio", "Bajo"),
+    )
+    return df_proc
+
+
+# ==============================================================================
+# BARRA LATERAL Y CARGA DE DATOS (AUTOMÁTICA + SUBIDA DE CSV)
+# ==============================================================================
+with st.sidebar:
+    st.header("⚙️ Configuración")
+    etapa_sel = st.selectbox("Etapa del modelo CRISP-DM", getattr(config, "ETAPAS", ["S1", "S2"]), index=0)
+    archivo_subido = st.file_uploader("Cargar otro dataset (.csv)", type=["csv"])
+
+df = None
+fuente_datos = ""
+
+if USAR_MYSQL:
+    try:
+        df = q("SELECT * FROM predicciones_estudiantes WHERE etapa = :etapa", etapa=etapa_sel)
+        if not df.empty:
+            fuente_datos = "Base de datos MySQL en vivo"
+        else:
+            df = None
+    except Exception:
+        df = None
+
+if df is None:
+    if archivo_subido is not None:
+        df_raw = pd.read_csv(archivo_subido, sep=None, engine="python")
+        df = predecir_desde_csv(df_raw, etapa_sel)
+        fuente_datos = f"Archivo cargado: {archivo_subido.name}"
+    else:
+        ruta_csv = buscar_csv_respaldo()
+        if ruta_csv:
+            df_raw = pd.read_csv(ruta_csv, sep=None, engine="python")
+            df = predecir_desde_csv(df_raw, etapa_sel)
+            fuente_datos = f"Dataset institucional ({os.path.basename(ruta_csv)})"
+
+if df is None or df.empty:
+    st.warning("No se encontró ningún archivo CSV en `data/` ni conexión activa a MySQL. Sube un CSV en el panel izquierdo.")
+    st.stop()
+
+# ==============================================================================
+# FILTROS LATERALES
+# ==============================================================================
+with st.sidebar:
+    st.markdown("---")
+    st.subheader("🔍 Filtros de Cohorte")
+    riesgos_sel = st.multiselect("Nivel de riesgo", ORDEN, default=ORDEN)
+    cursos_disp = sorted(df["nombre_curso"].dropna().unique().tolist())
+    cursos_sel = st.multiselect("Programa / Curso", cursos_disp, default=cursos_disp)
+    st.caption(f"**Fuente:** {fuente_datos}")
+    st.caption(f"**Motor:** {df['algoritmo'].iloc[0]}")
+
+df_filt = df[df["nivel_riesgo"].isin(riesgos_sel) & df["nombre_curso"].isin(cursos_sel)].copy()
+
+if df_filt.empty:
+    st.info("No hay estudiantes que coincidan con los filtros seleccionados.")
+    st.stop()
+
+# ==============================================================================
+# INDICADORES CLAVE DE RENDIMIENTO (KPIs)
+# ==============================================================================
+total_est = len(df_filt)
+alto_riesgo = int((df_filt["nivel_riesgo"] == "Alto").sum())
+medio_riesgo = int((df_filt["nivel_riesgo"] == "Medio").sum())
+prob_prom = float(df_filt["prob_dropout"].mean() * 100)
+
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("Total Estudiantes", f"{total_est:,}")
+c2.metric("Riesgo Alto (Alerta)", f"{alto_riesgo:,}", f"{(alto_riesgo / total_est * 100):.1f}%", delta_color="inverse")
+c3.metric("Riesgo Medio (Seguimiento)", f"{medio_riesgo:,}", f"{(medio_riesgo / total_est * 100):.1f}%", delta_color="off")
+c4.metric("Probabilidad Media Deserción", f"{prob_prom:.1f}%")
+
+st.markdown("---")
+
+# ==============================================================================
+# VISUALIZACIONES Y TABLA DE ALERTA TEMPRANA
+# ==============================================================================
+tab1, tab2 = st.tabs(["📊 Panorama de Riesgo", "🚨 Listado de Intervención Prioritaria"])
+
+with tab1:
+    col_izq, col_der = st.columns(2)
+
+    with col_izq:
+        st.subheader("Distribución por Nivel de Riesgo")
+        conteo_riesgo = (
+            df_filt["nivel_riesgo"]
+            .value_counts()
+            .reindex(ORDEN, fill_value=0)
+            .reset_index()
+        )
+        conteo_riesgo.columns = ["Nivel de Riesgo", "Estudiantes"]
+        fig_donut = px.pie(
+            conteo_riesgo,
+            names="Nivel de Riesgo",
+            values="Estudiantes",
+            hole=0.52,
+            color="Nivel de Riesgo",
+            color_discrete_map=COLOR,
+        )
+        fig_donut.update_layout(margin=dict(t=20, b=20, l=10, r=10))
+        st.plotly_chart(fig_donut, use_container_width=True)
+
+    with col_der:
+        st.subheader("Top 10 Programas con Mayor Riesgo Promedio")
+        top_cursos = (
+            df_filt.groupby("nombre_curso", as_index=False)
+            .agg(
+                estudiantes=("estudiante_id", "count"),
+                riesgo_promedio=("prob_dropout", "mean"),
+            )
+            .sort_values("riesgo_promedio", ascending=False)
+            .head(10)
+        )
+        top_cursos["riesgo_pct"] = top_cursos["riesgo_promedio"] * 100
+        fig_bar = px.bar(
+            top_cursos.sort_values("riesgo_pct"),
+            x="riesgo_pct",
+            y="nombre_curso",
+            orientation="h",
+            text=top_cursos.sort_values("riesgo_pct")["riesgo_pct"].map(lambda v: f"{v:.1f}%"),
+            color="riesgo_pct",
+            color_continuous_scale=["#2E9E6B", "#F2A33A", "#D64545"],
+        )
+        fig_bar.update_layout(
+            xaxis_title="Probabilidad Promedio de Deserción (%)",
+            yaxis_title="Código / Programa",
+            coloraxis_showscale=False,
+            margin=dict(t=20, b=20, l=10, r=10),
+        )
+        st.plotly_chart(fig_bar, use_container_width=True)
+
+with tab2:
+    st.subheader("Estudiantes Prioritarios para Tutoría y Retención")
+    cols_mostrar = [
+        c
+        for c in [
+            "estudiante_id",
+            "nombre_curso",
+            "nivel_riesgo",
+            "prob_dropout",
+            "prob_graduate",
+            "debtor",
+            "tuition_fees_up_to_date",
+            "curricular_units_1st_sem_approved",
+        ]
+        if c in df_filt.columns
+    ]
+    df_tabla = df_filt.sort_values("prob_dropout", ascending=False)[cols_mostrar].copy()
+    df_tabla["prob_dropout"] = (df_tabla["prob_dropout"] * 100).round(1)
+    if "prob_graduate" in df_tabla.columns:
+        df_tabla["prob_graduate"] = (df_tabla["prob_graduate"] * 100).round(1)
+
+    st.dataframe(df_tabla, use_container_width=True, height=420)
+
+    csv_export = df_tabla.to_csv(index=False).encode("utf-8")
+    st.download_button(
+        label="⬇️ Descargar reporte de alertas (CSV)",
+        data=csv_export,
+        file_name=f"eduretain_alertas_{etapa_sel}.csv",
+        mime="text/csv",
+    )
