@@ -10,8 +10,17 @@ import streamlit as st
 import joblib
 from sqlalchemy import text
 
-import config
-from common import get_engine
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+try:
+    import config
+    from common import get_engine
+except Exception:
+    class _Cfg:
+        ETAPAS = ["S1", "S2"]
+    config = _Cfg()
+    get_engine = None
 
 # ==============================================================================
 # CONFIGURACIÓN DE PÁGINA Y DISEÑO DE BIENVENIDA (UI/UX)
